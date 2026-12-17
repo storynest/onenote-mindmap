@@ -23,4 +23,14 @@ Copy-Item "$root\src\editor\*" "$app\editor"
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory($app, "$root\build\payload.zip")
 Invoke-Build /target:winexe "/out:$root\dist\OneNoteMindMap-Setup.exe" "/res:$root\build\payload.zip,payload.zip" /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "$root\src\desktop\Setup.cs"
+# AI 用的 Skill 共用同一份核心程式，打包前先同步。
+Copy-Item "$root\src\editor\core.js" "$root\skill\onenote-mindmap\assets\core.js"
+$skill = "$root\dist\onenote-mindmap.skill"
+if (Test-Path $skill) { Remove-Item $skill }
+Add-Type -AssemblyName System.IO.Compression
+$zip = [IO.Compression.ZipFile]::Open($skill, 'Create')
+foreach ($f in 'SKILL.md', 'assets/core.js', 'references/data-format.md', 'scripts/mindmap.py') {
+    [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, "$root\skill\onenote-mindmap\$f", "onenote-mindmap/$f")
+}
+$zip.Dispose()
 Get-Item "$root\dist\OneNoteMindMap-Setup.exe" | Select-Object Name, Length

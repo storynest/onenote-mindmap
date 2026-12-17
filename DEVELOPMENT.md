@@ -89,6 +89,10 @@ powershell -ExecutionPolicy Bypass -File build-web.ps1 -BaseUrl https://storynes
 - 真正的 OneNote 網頁版，包括設定檔能否載入、按鈕位置、圖片資料是否原樣保留
 - 中文輸入法的實際選字操作
 
+公開網站（2026-12-17 上線）：https://storynest.github.io/onenote-mindmap/ ，各檔案可開啟，下載檔的 SHA-256 與網頁標示一致。
+
+AI 用的 Skill 在 `skill/onenote-mindmap/`，`build.ps1` 會同步 `core.js` 並打包成 `dist/onenote-mindmap.skill`。測試通過：讀取 PNG 與頁面 XML、產生、沿用外觀修改、產生更新用 XML。尚未把產生的 XML 寫進真實的 OneNote 頁面。Skill 可從網站的「給 AI 使用的 Skill」段落下載。
+
 ## 未解問題
 
 - 第一次建置的安裝程式曾經消失，疑似被防毒軟體移走，原因未確認。重新建置後沒有再發生。

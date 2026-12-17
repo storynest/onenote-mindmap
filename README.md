@@ -5,6 +5,7 @@
 ![心智圖範例](docs/demo.png)
 
 - 下載與安裝說明：https://storynest.github.io/onenote-mindmap/
+- 給 AI 使用的 Skill：[skill/onenote-mindmap](skill/onenote-mindmap/SKILL.md)，可從網站下載安裝檔
 - 開發、建置與目前的驗證狀態：[DEVELOPMENT.md](DEVELOPMENT.md)
 - 第三方元件授權：[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)
 

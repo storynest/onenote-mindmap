@@ -1,4 +1,4 @@
-﻿# 產生公開網站：下載頁、網頁版外掛與 Windows 安裝程式。先執行 build.ps1。
+﻿# 產生公開網站：下載頁、網頁版外掛與 Windows 安裝程式。先執行 build.ps1 並打包 skill/onenote-mindmap。
 # BaseUrl 填網站網址，例如 https://example.com/mindmap，RepoUrl 填原始碼網址。
 param([Parameter(Mandatory)][ValidatePattern('^https://')][string]$BaseUrl, [Parameter(Mandatory)][ValidatePattern('^https://')][string]$RepoUrl)
 $ErrorActionPreference = 'Stop'
@@ -32,7 +32,7 @@ $xml = $xml.Replace('__BASE__', $BaseUrl).Replace('__ORIGIN__', ([Uri]$BaseUrl).
 $site = "$out\site"
 $setup = "$PSScriptRoot\dist\OneNoteMindMap-Setup.exe"
 New-Item -ItemType Directory -Force "$site\download" | Out-Null
-Copy-Item $setup "$site\download"
+Copy-Item $setup, "$PSScriptRoot\dist\onenote-mindmap.skill" "$site\download"
 Copy-Item "$out\manifest.xml", "$PSScriptRoot\THIRD-PARTY-NOTICES.txt", "$PSScriptRoot\src\site\demo.png" $site
 $version = [regex]::Match([IO.File]::ReadAllText("$PSScriptRoot\src\desktop\Setup.cs"), '"DisplayVersion", "([\d.]+)"').Groups[1].Value
 $demo = [Drawing.Image]::FromFile("$site\demo.png")
