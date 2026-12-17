@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneNote 心智圖</title>
+<meta name="description" content="在 OneNote 裡建立與編輯心智圖的免費外掛">
+<link rel="icon" href="web/icon-32.png">
+<style>
+* { box-sizing: border-box; }
+body { margin: 0; font: 17px/1.75 "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Segoe UI", sans-serif; color: #1b2430; background: #fff; }
+main, footer { width: min(920px, 100% - 40px); margin: 0 auto; }
+header { background: #27364b; color: #fff; padding: 56px 0 0; }
+header > div { width: min(920px, 100% - 40px); margin: 0 auto; }
+h1 { margin: 0 0 12px; font-size: clamp(32px, 6vw, 48px); line-height: 1.2; }
+header p { max-width: 34em; margin: 0 0 24px; color: #dbe3ec; }
+h2 { margin: 56px 0 12px; font-size: 25px; line-height: 1.35; }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-bottom: 36px; }
+.button { display: inline-block; padding: 11px 22px; border-radius: 6px; background: #fff; color: #27364b; font-weight: 700; text-decoration: none; }
+header a:not(.button) { color: #fff; }
+a { color: #1f56b8; }
+a:focus-visible { outline: 3px solid #7fb2e8; outline-offset: 3px; }
+figure { margin: 0; padding: 12px; border-radius: 10px 10px 0 0; background: #fff; }
+figure img { display: block; width: 100%; height: auto; }
+dl { display: grid; grid-template-columns: 8em 1fr; gap: 8px 20px; margin: 0; }
+dt { font-weight: 700; }
+dd { margin: 0; }
+li { margin: 6px 0; }
+code { font: 14px/1.5 Consolas, monospace; overflow-wrap: anywhere; }
+footer { margin-top: 64px; padding: 20px 0 48px; border-top: 1px solid #d7dce3; font-size: 15px; color: #55606e; }
+@media (max-width: 560px) { dl { grid-template-columns: 1fr; gap: 0; } dd { margin-bottom: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>OneNote 心智圖</h1>
+    <p>在 OneNote 頁面裡畫心智圖，或把條列筆記轉成心智圖。存進頁面後是一張圖片，點兩下就能再編輯。可免費下載使用。</p>
+    <div class="cta">
+      <a class="button" href="download/OneNoteMindMap-Setup.exe">下載 Windows 版 1.5.1</a>
+      <a href="editor/index.html">在瀏覽器試用編輯器</a>
+      <a href="#web">網頁版 OneNote</a>
+    </div>
+    <figure><img src="demo.png" alt="心智圖範例：小說企劃分成角色、場景與進度，含標籤、備註、待辦與關聯線" width="1590" height="530"></figure>
+  </div>
+</header>
+<main>
+  <h2>可以做什麼</h2>
+  <dl>
+    <dt>編輯</dt><dd>拖曳節點、換顏色、改變層級，也能在左側大綱直接打字。</dd>
+    <dt>連結</dt><dd>節點可以放 OneNote 頁面連結或網址。Windows 版在頁面上點兩下節點就會開啟。</dd>
+    <dt>內容</dt><dd>節點可以加圖片、備註、待辦與標籤，節點之間可以畫關聯線。</dd>
+    <dt>檢視</dt><dd>六組配色、搜尋，以及只看目前分支的專注模式。</dd>
+    <dt>AI 閱讀</dt><dd>心智圖的文字大綱存在圖片的替代文字裡，能讀取 OneNote 頁面的 AI 工具可以看到內容與層級。</dd>
+  </dl>
+
+  <h2 id="windows">安裝 Windows 版</h2>
+  <ol>
+    <li>確認電腦裝有 OneNote 桌面版，並關閉 OneNote。</li>
+    <li>下載並執行 <a href="download/OneNoteMindMap-Setup.exe">OneNoteMindMap-Setup.exe</a>，不需要系統管理員權限。</li>
+    <li>開啟 OneNote，在「插入」分頁使用心智圖按鈕。</li>
+  </ol>
+  <p>安裝程式沒有數位簽章，Windows 或防毒軟體可能會顯示警告。執行前可以核對檔案的 SHA-256：</p>
+  <p><code>495D21F3DA0371E205EAE3944AF6C618A0D59747ACB44BD358768E15780CEB6A</code></p>
+  <p>目前只在 64 位元的 OneNote 2024 實際使用過，32 位元 Office 尚未測試。要移除時，到 Windows 設定的「已安裝的應用程式」操作。</p>
+
+  <h2 id="web">加入網頁版 OneNote</h2>
+  <p>網頁版仍在測試，尚未在正式的 OneNote 網頁版確認所有功能。</p>
+  <ol>
+    <li>下載 <a href="manifest.xml" download>manifest.xml</a>。</li>
+    <li>在瀏覽器開啟 OneNote 筆記本，選「插入」，再選 Office 增益集。</li>
+    <li>選「上傳我的增益集」，再選剛才下載的檔案。</li>
+  </ol>
+  <p>步驟依據<a href="https://learn.microsoft.com/en-us/office/dev/add-ins/testing/sideload-office-add-ins-for-testing">微軟的說明文件</a>。換瀏覽器或清除瀏覽資料後，要重新上傳一次。公司或學校帳號可能由管理員限制。</p>
+
+  <h2>你的資料</h2>
+  <p>心智圖只存在你的 OneNote 頁面裡。這個外掛沒有帳號，也不會把筆記內容傳到本網站。網頁版會從微軟的網站載入 Office 元件，網站檔案由 GitHub Pages 提供。</p>
+</main>
+<footer>
+  <a href="https://github.com/storynest/onenote-mindmap">原始碼與問題回報</a>　<a href="THIRD-PARTY-NOTICES.txt">第三方元件授權</a><br>
+  這不是微軟的產品。OneNote 是微軟的商標。
+</footer>
+</body>
+</html>

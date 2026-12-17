@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OfficeApp xmlns="http://schemas.microsoft.com/office/appforoffice/1.1" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bt="http://schemas.microsoft.com/office/officeappbasictypes/1.0" xmlns:ov="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="TaskPaneApp">
+  <Id>b0a6f8de-3c0a-4a55-9d0e-6f2f5f7f1c27</Id>
+  <Version>1.0.0.0</Version>
+  <ProviderName>OneNoteMindMap</ProviderName>
+  <DefaultLocale>zh-TW</DefaultLocale>
+  <DisplayName DefaultValue="心智圖"/>
+  <Description DefaultValue="在 OneNote 建立與編輯心智圖"/>
+  <IconUrl DefaultValue="__BASE__/web/icon-32.png"/>
+  <HighResolutionIconUrl DefaultValue="__BASE__/web/icon-64.png"/>
+  <SupportUrl DefaultValue="__BASE__/web/taskpane.html"/>
+  <AppDomains>
+    <AppDomain>__ORIGIN__</AppDomain>
+  </AppDomains>
+  <Hosts>
+    <Host Name="Notebook"/>
+  </Hosts>
+  <Requirements>
+    <Sets DefaultMinVersion="1.1">
+      <Set Name="OneNoteApi"/>
+    </Sets>
+  </Requirements>
+  <DefaultSettings>
+    <SourceLocation DefaultValue="__BASE__/web/taskpane.html"/>
+  </DefaultSettings>
+  <Permissions>ReadWriteDocument</Permissions>
+  <VersionOverrides xmlns="http://schemas.microsoft.com/office/taskpaneappversionoverrides" xsi:type="VersionOverridesV1_0">
+    <Hosts>
+      <Host xsi:type="Notebook">
+        <DesktopFormFactor>
+          <ExtensionPoint xsi:type="PrimaryCommandSurface">
+            <OfficeTab id="TabInsert">
+              <Group id="MindMap.Group">
+                <Label resid="Name"/>
+                <Icon>
+                  <bt:Image size="16" resid="Icon16"/>
+                  <bt:Image size="32" resid="Icon32"/>
+                  <bt:Image size="80" resid="Icon80"/>
+                </Icon>
+                <Control xsi:type="Button" id="MindMap.Open">
+                  <Label resid="Name"/>
+                  <Supertip>
+                    <Title resid="Name"/>
+                    <Description resid="Tip"/>
+                  </Supertip>
+                  <Icon>
+                    <bt:Image size="16" resid="Icon16"/>
+                    <bt:Image size="32" resid="Icon32"/>
+                    <bt:Image size="80" resid="Icon80"/>
+                  </Icon>
+                  <Action xsi:type="ShowTaskpane">
+                    <TaskpaneId>MindMapPane</TaskpaneId>
+                    <SourceLocation resid="Pane"/>
+                  </Action>
+                </Control>
+              </Group>
+            </OfficeTab>
+          </ExtensionPoint>
+        </DesktopFormFactor>
+      </Host>
+    </Hosts>
+    <Resources>
+      <bt:Images>
+        <bt:Image id="Icon16" DefaultValue="__BASE__/web/icon-16.png"/>
+        <bt:Image id="Icon32" DefaultValue="__BASE__/web/icon-32.png"/>
+        <bt:Image id="Icon80" DefaultValue="__BASE__/web/icon-80.png"/>
+      </bt:Images>
+      <bt:Urls>
+        <bt:Url id="Pane" DefaultValue="__BASE__/web/taskpane.html"/>
+      </bt:Urls>
+      <bt:ShortStrings>
+        <bt:String id="Name" DefaultValue="心智圖"/>
+      </bt:ShortStrings>
+      <bt:LongStrings>
+        <bt:String id="Tip" DefaultValue="新增、編輯心智圖，或把條列轉成心智圖"/>
+      </bt:LongStrings>
+    </Resources>
+  </VersionOverrides>
+</OfficeApp>

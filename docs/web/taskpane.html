@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>心智圖</title>
+<style>
+  body { margin: 0; padding: 16px; font: 14px/1.5 "Microsoft JhengHei UI", "Microsoft JhengHei", "Segoe UI", sans-serif; color: #1b2430; background: #fff; }
+  h1 { margin: 0 0 12px; font-size: 18px; }
+  button { display: block; width: 100%; margin: 0 0 8px; padding: 10px 12px; font: inherit; text-align: left; color: inherit; background: #fff; border: 1px solid #b9c1cc; border-radius: 6px; cursor: pointer; }
+  button strong, button span { display: block; }
+  button span { font-size: 12px; color: #55606e; }
+  button:hover:not(:disabled) { background: #f1f4f7; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 2px solid #2f6fde; outline-offset: 1px; }
+  #status { min-height: 1.5em; margin: 12px 0 0; }
+  #status.error { color: #b3261e; }
+</style>
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+</head>
+<body>
+<h1>心智圖</h1>
+<button data-mode="new" disabled><strong>新增心智圖</strong><span>從空白開始，完成後放進目前頁面</span></button>
+<button data-mode="edit" disabled><strong>編輯心智圖</strong><span>修改這一頁已有的心智圖</span></button>
+<button data-mode="outline" disabled><strong>條列轉心智圖</strong><span>依縮排層級，轉換游標所在的文字區塊</span></button>
+<p id="status" role="status"></p>
+<script src="../editor/core.js"></script>
+<script src="../editor/host.js"></script>
+<script src="taskpane.js"></script>
+</body>
+</html>

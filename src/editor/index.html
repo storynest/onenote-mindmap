@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>心智圖編輯器</title>
+<link rel="stylesheet" href="editor.css">
+</head>
+<body>
+<header id="bar">
+  <div class="group">
+    <button id="undo" title="Ctrl+Z">復原</button>
+    <button id="redo" title="Ctrl+Y">重做</button>
+  </div>
+  <div class="group">
+    <button id="layout" title="切換左右展開或只向右展開"></button>
+    <button id="tidy" title="把手動拖過的節點排回自動位置">重新排列</button>
+    <button id="fit" title="Ctrl+0">顯示全部</button>
+  </div>
+  <div class="group">
+    <button id="outlineOpen" title="Ctrl+L" aria-pressed="false">大綱</button>
+    <button id="focus" title="Ctrl+Shift+F，淡化其他分支" aria-pressed="false">專注</button>
+    <button id="theme">配色</button>
+    <button id="notes" title="切換節點上是否直接顯示備註" hidden></button>
+    <button id="findOpen" title="Ctrl+F">搜尋</button>
+  </div>
+  <button id="save" class="primary" title="Ctrl+S">放進頁面</button>
+</header>
+<div id="work">
+<aside id="outline" aria-label="大綱" hidden>
+  <div class="head"><h2>大綱</h2><button id="outClose">關閉</button></div>
+  <ul id="outList"></ul>
+  <p>Enter 新增　Tab 往內一層　Shift+Tab 往外一層　Ctrl+↑↓ 調整順序</p>
+</aside>
+<main id="stage">
+  <div id="themes" role="group" aria-label="配色" hidden></div>
+  <canvas id="cv" aria-label="心智圖畫布"></canvas>
+  <textarea id="edit" rows="1" spellcheck="false" aria-label="節點文字"></textarea>
+  <button id="plusL" class="plus" title="新增下一層（Tab）" aria-label="在左側新增下一層" hidden>+</button>
+  <button id="plusR" class="plus" title="新增下一層（Tab）" aria-label="新增下一層" hidden>+</button>
+  <div id="nodebar" role="toolbar" aria-label="節點工具" hidden>
+    <div id="colors" role="group" aria-label="分支顏色" hidden><input type="color" id="custom" title="自訂顏色" aria-label="自訂顏色"></div>
+    <div id="tagger" hidden>
+      <input type="text" id="tagInput" spellcheck="false" placeholder="輸入標籤，用頓號或逗號分開" aria-label="標籤">
+      <div id="tagList" role="group" aria-label="用過的標籤"></div>
+    </div>
+    <div class="row">
+      <button id="color"><i></i>顏色</button>
+      <button id="task" title="Ctrl+Enter">待辦</button>
+      <button id="tag">標籤</button>
+      <button id="note" title="Ctrl+M">備註</button>
+      <button id="openLink">開啟連結</button>
+      <button id="link" title="Ctrl+K">連結</button>
+      <button id="image" title="也可以直接貼上或拖入圖片">圖片</button>
+      <button id="rel" title="連到另一個節點">關聯線</button>
+      <button id="remove" title="Delete">刪除</button>
+    </div>
+  </div>
+  <div id="relbar" role="toolbar" aria-label="關聯線" hidden>
+    <input type="text" id="relInput" maxlength="200" spellcheck="false" placeholder="關聯說明，可留空" aria-label="關聯說明">
+    <button id="relRemove">刪除關聯線</button>
+  </div>
+  <div id="finder" role="search" hidden>
+    <input type="text" id="findInput" spellcheck="false" placeholder="搜尋文字、標籤或備註" aria-label="搜尋文字、標籤或備註">
+    <span id="findCount" role="status"></span>
+    <button id="findPrev" title="Shift+Enter">上一個</button>
+    <button id="findNext" title="Enter">下一個</button>
+    <button id="findClose" title="Esc">關閉</button>
+  </div>
+  <div id="menu" hidden>
+    <div id="menuColors"></div>
+    <button id="menuEdit">改文字</button>
+    <button id="menuAdd">新增下一層</button>
+    <button id="menuOpen">開啟連結</button>
+    <button id="menuLink">連結…</button>
+    <button id="menuImage">圖片…</button>
+    <button id="menuNoImage">移除圖片</button>
+    <button id="menuTask">待辦</button>
+    <button id="menuTag">標籤…</button>
+    <button id="menuNote">備註…</button>
+    <button id="menuRel">關聯線</button>
+    <button id="menuRemove">刪除</button>
+  </div>
+  <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" hidden>
+  <div id="linker" class="cover" hidden>
+    <div class="sheet" role="dialog" aria-label="加入連結">
+      <h1>加入連結</h1>
+      <input type="text" id="linkInput" spellcheck="false" aria-label="網址或頁面名稱">
+      <p id="linkError" role="alert"></p>
+      <ul id="pages"></ul>
+      <div class="actions">
+        <button id="linkClear">移除連結</button>
+        <button id="linkCancel">取消</button>
+        <button id="linkOk" class="primary">使用這個網址</button>
+      </div>
+    </div>
+  </div>
+  <div id="noter" class="cover" hidden>
+    <div class="sheet" role="dialog" aria-label="備註">
+      <h1>備註</h1>
+      <textarea id="noteInput" rows="9" aria-label="備註內容"></textarea>
+      <div class="actions">
+        <button id="noteClear">刪除備註</button>
+        <button id="noteCancel">取消</button>
+        <button id="noteOk" class="primary" title="Ctrl+Enter">完成</button>
+      </div>
+    </div>
+  </div>
+  <div id="picker" class="cover" hidden>
+    <div class="sheet">
+      <h1>選擇要編輯的心智圖</h1>
+      <ul id="list"></ul>
+      <button id="pickNew">改為建立新的心智圖</button>
+    </div>
+  </div>
+</main>
+</div>
+<footer>
+  <span>點兩下改字　拖曳節點可自由擺放　拖到另一個節點上會接到它下面　Tab 新增下一層　Enter 新增同層　Shift+Enter 在前面新增　Ctrl+點一下開啟連結</span>
+  <span id="status" role="status"></span>
+</footer>
+<script src="core.js"></script>
+<script src="host.js"></script>
+<script src="editor.js"></script>
+</body>
+</html>
