@@ -3,7 +3,11 @@
 
   read  <心智圖.png | 頁面.xml | 大綱.txt> [--json]   輸出大綱，或完整資料
   build <大綱.txt | 資料.json> -o 輸出.png [--theme 名稱] [--layout both|right] [--page-id ID]
-        [--keep 原圖.png|頁面.xml] [--replace 頁面.xml] [--object-id ID]
+        [--keep 原圖.png|頁面.xml] [--replace 頁面.xml] [--object-id ID] [--push]
+  fetch <頁面代號> -o 頁面.xml                         透過 OneNote MCP 讀取頁面（含圖片資料）
+  onenote <工具名稱> [參數=值 ...]                     直接呼叫 OneNote MCP 的工具
+
+--push、fetch、onenote 會自行啟動 OneNote MCP 程式，位置用 --mcp 或環境變數 ONENOTE_MCP_EXE 指定。
 """
 import argparse, base64, html, json, os, re, shutil, struct, subprocess, sys, tempfile
 import xml.etree.ElementTree as ET
@@ -64,6 +68,12 @@ def nodes(n):
         yield from nodes(c)
 
 
+def parse_page(text):
+    """解析頁面 XML。OneNote 把替代文字裡的 Tab 原樣輸出，直接解析會變成空白，縮排就不見了。"""
+    keep = lambda m: m.group(0).replace("\t", "&#9;").replace("\r", "").replace("\n", "&#10;")
+    return ET.fromstring(re.sub(r'\balt="[^"]*"', keep, text))
+
+
 def find_maps(path):
     """傳回 [(代號, 完整資料或 None, 大綱)]。"""
     raw = Path(path).read_bytes()
@@ -85,7 +95,7 @@ def find_maps(path):
         for c in e:
             visit(c, object_id)
 
-    visit(ET.fromstring(text), "")
+    visit(parse_page(text), "")
     return found
 
 
@@ -101,7 +111,7 @@ def pick(maps, object_id, what):
 def replace_xml(page, object_id, out):
     """產生只更新這張心智圖的頁面 XML，同一文字區塊的其他內容保留。"""
     ET.register_namespace("one", NS)
-    root = ET.fromstring(Path(page).read_text("utf-8-sig"))
+    root = parse_page(Path(page).read_text("utf-8-sig"))
     target = pick(find_maps(page), object_id, "要更新的頁面")[0]
     parents = {c: e for e in root.iter() for c in e}
 
@@ -125,10 +135,66 @@ def replace_xml(page, object_id, out):
         top = parents[top]
     missing = [e for e in top.iter("{%s}Image" % NS) if e.find("{*}Data") is None]
     if missing:
-        sys.exit("頁面 XML 沒有圖片資料，請用 binaryData 等級重新讀取，否則同區塊的其他圖片可能遺失")
+        sys.exit("頁面 XML 沒有圖片資料，請用 fetch 指令或 all 等級重新讀取，否則同區塊的其他圖片可能遺失")
     page_out = ET.Element(root.tag, ID=root.get("ID"))
     page_out.append(top)
     return ET.tostring(page_out, encoding="unicode")
+
+
+class OneNote:
+    """直接和 OneNote MCP 程式對話，圖片資料不必經過 AI 的對話內容。"""
+
+    def __init__(self, exe):
+        exe = exe or os.environ.get("ONENOTE_MCP_EXE")
+        if not exe or not os.path.exists(exe):
+            sys.exit("找不到 OneNote MCP 程式，請用 --mcp 或環境變數 ONENOTE_MCP_EXE 指定 OneNoteMcp.exe 的完整路徑")
+        self.p = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.n = 0
+        self.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "onenote-mindmap", "version": "1"}})
+        self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        # OneNote 沒開時，任何讀寫都會在背景啟動一個沒有視窗的 OneNote，
+        # 使用者之後會打不開 OneNote，所以先確認它已經開著。
+        if "running no" in self.call("onenote_diagnostics"):
+            self.close()
+            sys.exit("OneNote 沒有開啟。請使用者先開啟 OneNote 視窗，再重新執行。")
+
+    def send(self, message):
+        self.p.stdin.write(json.dumps(message).encode("utf-8") + b"\n")
+        self.p.stdin.flush()
+
+    def ask(self, method, params):
+        self.n += 1
+        self.send({"jsonrpc": "2.0", "id": self.n, "method": method, "params": params})
+        while True:
+            line = self.p.stdout.readline()
+            if not line:
+                sys.exit("OneNote MCP 程式沒有回應")
+            reply = json.loads(line)
+            if reply.get("id") == self.n:
+                if "error" in reply:
+                    sys.exit("OneNote MCP 回報錯誤：" + str(reply["error"].get("message")))
+                return reply["result"]
+
+    def call(self, tool, **args):
+        result = self.ask("tools/call", {"name": tool, "arguments": args})
+        text = "".join(c.get("text", "") for c in result.get("content", []))
+        if result.get("isError") or text.startswith("OneNote error"):
+            sys.exit("OneNote 沒有完成 %s：%s" % (tool, text[:500]))
+        return text
+
+    def close(self):
+        self.p.kill()
+        self.p.wait()
+
+
+def bottom_of(page_xml):
+    """頁面現有內容的最下緣，新圖放在它下面才不會蓋住筆記。"""
+    bottom = 72.0
+    for e in ET.fromstring(page_xml):
+        pos, size = e.find("{*}Position"), e.find("{*}Size")
+        if pos is not None:
+            bottom = max(bottom, float(pos.get("y", 0)) + (float(size.get("height", 0)) if size is not None else 0))
+    return bottom + 18
 
 
 def browser():
@@ -232,7 +298,17 @@ def main():
     b.add_argument("--replace", help="頁面 XML（binaryData 等級）。產生更新原圖用的 XML")
     b.add_argument("--object-id", help="頁面有多張心智圖時，指定要處理的那一張")
     b.add_argument("--x", type=float, default=36)
-    b.add_argument("--y", type=float, default=90)
+    b.add_argument("--y", type=float, help="省略時：有 --push 就放在現有內容下方，否則為 90")
+    b.add_argument("--push", action="store_true", help="直接寫入 OneNote，需搭配 --page-id 或 --replace")
+    b.add_argument("--mcp", help="OneNoteMcp.exe 的完整路徑")
+    f = sub.add_parser("fetch")
+    f.add_argument("page_id")
+    f.add_argument("-o", "--output", required=True)
+    f.add_argument("--mcp")
+    o = sub.add_parser("onenote")
+    o.add_argument("tool")
+    o.add_argument("args", nargs="*", help="參數=值")
+    o.add_argument("--mcp")
     a = ap.parse_args()
 
     if a.cmd == "read":
@@ -250,6 +326,25 @@ def main():
             print("\n\n".join(("【" + i + "】\n" if i else "") + o for i, _, o in maps))
         return
 
+    if a.cmd in ("fetch", "onenote"):
+        note = OneNote(a.mcp)
+        try:
+            if a.cmd == "fetch":
+                Path(a.output).write_text(note.call("onenote_get_page", pageId=a.page_id, detail="all"), "utf-8")
+                print("頁面 XML：", a.output)
+                maps = find_maps(a.output)
+                print("\n\n".join("【" + i + "】\n" + o for i, _, o in maps) if maps else "這一頁沒有心智圖")
+            else:
+                bad = [x for x in a.args if "=" not in x]
+                if bad:
+                    sys.exit("參數要寫成 名稱=值：" + " ".join(bad))
+                print(note.call(a.tool, **dict(x.split("=", 1) for x in a.args)))
+        finally:
+            note.close()
+        return
+
+    if a.push and not (a.page_id or a.replace):
+        sys.exit("--push 需要 --page-id（新增到該頁）或 --replace（更新原圖）")
     text = Path(a.input).read_text("utf-8-sig")
     job = {"layout": a.layout, "theme": THEMES.get(a.theme, a.theme) if a.theme else None}
     if re.match(r"\s*(\{|\[\s*\{)", text):
@@ -278,6 +373,8 @@ def main():
     target = Path(a.output)
     target.write_bytes(png)
     print("圖片：", target)
+    note = OneNote(a.mcp) if a.push else None
+    y = a.y if a.y is not None else bottom_of(note.call("onenote_get_page", pageId=a.page_id, detail="basic")) if note and not a.replace else 90
     if a.replace:
         x = target.with_suffix(".xml")
         x.write_text(replace_xml(a.replace, a.object_id, out), "utf-8")
@@ -286,10 +383,22 @@ def main():
         q = lambda s: html.escape(str(s), quote=True).replace("\n", "&#10;").replace("\t", "&#9;")
         xml = ('<one:Page xmlns:one="%s" ID="%s"><one:Image format="png" alt="%s"><one:Position x="%s" y="%s" z="0"/>'
                '<one:Size width="%.2f" height="%.2f" isSetByUser="true"/><one:Data>%s</one:Data></one:Image></one:Page>'
-               % (NS, q(a.page_id), q(out["alt"]), a.x, a.y, out["width"], out["height"], out["png"]))
+               % (NS, q(a.page_id), q(out["alt"]), a.x, y, out["width"], out["height"], out["png"]))
         x = target.with_suffix(".xml")
         x.write_text(xml, "utf-8")
         print("頁面 XML：", x)
+    if note:
+        try:
+            xml = x.read_text("utf-8")
+            page_id = ET.fromstring(xml).get("ID")
+            note.call("onenote_update_page", pageXml=xml)
+            # 寫入後重新讀取頁面，確認 OneNote 裡的大綱就是剛產生的這一份。
+            back = parse_page(note.call("onenote_get_page", pageId=page_id, detail="basic"))
+            if not any(e.get("alt") == out["alt"] for e in back.iter("{%s}Image" % NS)):
+                sys.exit("已送出，但重新讀取頁面時找不到這張心智圖，請檢查頁面")
+            print("已寫入 OneNote 並重新讀取確認：", page_id)
+        finally:
+            note.close()
     print("\n" + outline(map_data(png)))
 
 

@@ -1,6 +1,6 @@
 ---
 name: onenote-mindmap
-description: 讀取、建立與修改 OneNote 頁面上的心智圖（OneNote 心智圖外掛產生的圖片）。使用者提到 OneNote 心智圖、mind map，想知道頁面上心智圖的內容或結構、把筆記、大綱或會議記錄整理成心智圖放進 OneNote、在既有心智圖新增節點、備註、待辦、標籤、連結或關聯線時，都要使用這個 skill。讀到圖片的替代文字以「心智圖：」開頭時也要使用，即使使用者沒有說出外掛名稱。
+description: 讀取、建立與修改 OneNote 頁面上的心智圖（OneNote 心智圖外掛產生的圖片）。使用者提到 OneNote 心智圖、mind map、透過 OneNote MCP（OneNoteMcp.exe）把心智圖寫進筆記本，想知道頁面上心智圖的內容或結構、把筆記、大綱或會議記錄整理成心智圖放進 OneNote、在既有心智圖新增節點、備註、待辦、標籤、連結或關聯線時，都要使用這個 skill。讀到圖片的替代文字以「心智圖：」開頭時也要使用，即使使用者沒有說出外掛名稱。
 ---
 
 # OneNote 心智圖
@@ -10,7 +10,7 @@ description: 讀取、建立與修改 OneNote 頁面上的心智圖（OneNote �
 - **替代文字**：以 `心智圖：` 開頭的縮排大綱。讀頁面 XML 就看得到，適合了解內容與結構。
 - **PNG 資料區塊**：完整資料，另含顏色、位置、收合狀態與節點圖片。修改時需要它，否則外觀會遺失。
 
-`scripts/mindmap.py` 負責讀取與產生，只用 Python 3.9 以上的標準函式庫。`build` 需要電腦裝有 Edge 或 Chrome，會在背景繪圖，不開視窗。產生的圖片可以用外掛再編輯；自己畫的圖片或其他工具的輸出不行，因為缺少資料區塊。
+`scripts/mindmap.py` 負責讀取、產生與寫入 OneNote，只用 Python 3.9 以上的標準函式庫。`build` 需要電腦裝有 Edge 或 Chrome，會在背景繪圖，不開視窗。產生的圖片可以用外掛再編輯；自己畫的圖片或其他工具的輸出不行，因為缺少資料區塊。
 
 ## 大綱格式
 
@@ -39,6 +39,48 @@ description: 讀取、建立與修改 OneNote 頁面上的心智圖（OneNote �
 | `[圖片]` | 只有圖片的節點。圖片內容不在大綱裡 |
 
 節點文字重複時，關聯線用完整路徑指出節點，例如 `'小說企劃 ＞ 角色 ＞ 林夏'`。
+
+## 直接讀寫 OneNote（OneNote MCP）
+
+電腦上有 OneNote 桌面版和 OneNote MCP 程式（`OneNoteMcp.exe`，工具名稱以 `onenote_` 開頭）時，腳本可以自己啟動這個程式，把心智圖直接寫進筆記本。圖片有幾萬個字元，由腳本傳送，不必經過對話內容，所以不要把圖片資料或頁面 XML 貼進 `onenote_update_page` 的參數。
+
+先設定程式位置，之後的指令就不用再給 `--mcp`。位置可從 MCP 設定檔找到，例如 `~/.codex/config.toml` 的 `mcp_servers.onenote_desktop`，找不到就問使用者：
+
+```
+set ONENOTE_MCP_EXE=C:\路徑\OneNoteMcp.exe          （PowerShell：$env:ONENOTE_MCP_EXE = '...'）
+```
+
+**先確認 OneNote 視窗開著。** OneNote 沒開時，任何讀寫都會讓 Windows 在背景啟動一個沒有視窗的 OneNote，使用者之後開 OneNote 會看到「OneNote 目前無法順利啟動」。腳本遇到這種情況會停下並提示；自己呼叫 `onenote_` 工具前，也先用 `onenote_diagnostics` 確認顯示 `running yes`，顯示 `running no` 就請使用者先開啟 OneNote。
+
+找頁面代號，可用對話中的 OneNote 工具，或透過腳本呼叫同一批工具：
+
+```
+python scripts/mindmap.py onenote onenote_list_notebooks
+python scripts/mindmap.py onenote onenote_get_hierarchy nodeId=筆記本代號 scope=pages
+python scripts/mindmap.py onenote onenote_create_page sectionId=節代號 title=頁面標題
+```
+
+代號在筆記本重新開啟或同步後會改變，每次都重新查，不要沿用舊的。
+
+新增一張心智圖到頁面，自動放在現有內容下方：
+
+```
+python scripts/mindmap.py build 大綱.txt -o 心智圖.png --page-id 頁面代號 --push
+```
+
+修改頁面上既有的心智圖，保留外觀：
+
+```
+python scripts/mindmap.py fetch 頁面代號 -o 頁面.xml
+（依 fetch 印出的大綱改成 新大綱.txt）
+python scripts/mindmap.py build 新大綱.txt -o 新圖.png --keep 頁面.xml --replace 頁面.xml --push
+```
+
+`--push` 寫入後會重新讀取頁面，看到「已寫入 OneNote 並重新讀取確認」才算完成。寫入的是使用者的筆記，下面「建立」與「修改」兩節關於大綱品質、事先告知與取得同意的規則同樣適用。本機筆記本會直接存進 `.one` 檔，雲端筆記本由 OneNote 自行同步。
+
+這個 MCP 的 `onenote_get_page` 要用 `all` 等級才會回傳圖片資料，`binaryData` 等級只給代號，`fetch` 已經處理好。修改後圖片變大時，可能蓋到下方的內容，寫入後看一下各區塊的位置。
+
+沒有這個程式，或使用的是其他 OneNote 連接工具時，照下面各節的做法。
 
 ## 讀取
 
@@ -74,7 +116,7 @@ python scripts/mindmap.py build 大綱.txt -o 心智圖.png --theme 柔和
 
 ## 修改現有心智圖
 
-1. 用 `binaryData` 等級讀取頁面 XML 並存檔。這個等級才含圖片資料。
+1. 讀取含圖片資料的頁面 XML 並存檔（OneNote MCP 用 `fetch` 指令；其他工具選會回傳 `one:Data` 的等級）。
 2. 用 `read` 取得目前的大綱，改好後存成新檔。只改使用者要求的部分。開頭的【代號】行可以留著，同頁有多張時只留要改的那一張。
 3. 產生新圖，沿用原本的外觀，並做出更新用的 XML：
 
