@@ -8,7 +8,8 @@ PNG 的 `iTXt` 區塊，關鍵字 `onenote-mindmap`，未壓縮的 UTF-8 JSON。
 | `layout` | `both` 左右展開，`right` 只向右展開 |
 | `theme` | `calm`、`soft`、`earth`、`blue`、`mono`。標準配色沒有這個欄位 |
 | `hideNotes` | `true` 時備註只顯示圖示 |
-| `root` | 中心主題節點 |
+| `root` | 中心主題節點。`multi` 為 `true` 時是看不見的容器，它的 `children` 才是各個中心主題 |
+| `multi` | `true` 時一張圖有多個中心主題（1.7 版起）。關聯線編號仍從容器算起，容器是 0 |
 | `rels` | 關聯線陣列：`from`、`to`、`text` |
 
 節點欄位，除了 `text` 都可省略：
@@ -22,6 +23,7 @@ PNG 的 `iTXt` 區塊，關鍵字 `onenote-mindmap`，未壓縮的 UTF-8 JSON。
 | `pos` | `{x, y}`，手動拖過的位置，以上一層節點的中心為原點，單位是像素 |
 | `collapsed` | `true` 表示收合 |
 | `note` / `task` / `tags` | 備註文字 / `todo` 或 `done` / 標籤陣列 |
+| `icons` | 節點圖示陣列（1.8 版起），值為 `todo`（待辦事項）、`star`（重要）、`important`（必要）。沒有圖示時不寫這個欄位 |
 | `link` / `web` | 主要連結 / 同一 OneNote 頁面的網頁版連結 |
 | `img` | `{src, w, h}`，`src` 是 data URI，支援 png、jpeg、gif、webp |
 

@@ -89,7 +89,7 @@ static class Setup
         Set(AddinKey, "LoadBehavior", 3);
 
         Set(UninstallKey, "DisplayName", Caption);
-        Set(UninstallKey, "DisplayVersion", "1.5.1");
+        Set(UninstallKey, "DisplayVersion", "1.9.2");
         Set(UninstallKey, "InstallLocation", Dir);
         Set(UninstallKey, "UninstallString", "\"" + uninstaller + "\" --uninstall");
         Set(UninstallKey, "NoModify", 1);

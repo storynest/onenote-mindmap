@@ -16,6 +16,8 @@ button {
   border-radius: 5px; background: transparent; cursor: pointer; white-space: nowrap;
 }
 button:hover:not(:disabled) { background: #e4e9ef; }
+button.icon { display: inline-flex; align-items: center; justify-content: center; padding: 4px 8px; }
+button.icon svg { display: block; }
 button:disabled { color: #929ba7; cursor: default; }
 button:focus-visible { outline: 2px solid #2f6fde; outline-offset: 1px; }
 .primary { margin-left: auto; padding: 6px 18px; background: #27364b; color: #fff; font-weight: 600; }
@@ -34,6 +36,14 @@ button:focus-visible { outline: 2px solid #2f6fde; outline-offset: 1px; }
 }
 #edit.idle { opacity: 0; pointer-events: none; }
 .cover { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(27, 36, 48, .35); }
+/* 影片播放：16:9，寬度是視窗的 80%，太高時改以高度為準。 */
+#player { z-index: 60; background: rgba(15, 20, 28, .72); }
+#player .screen { width: min(80vw, calc((86vh - 52px) * 16 / 9)); }
+#player .frame { position: relative; padding-top: 56.25%; background: #000; border-radius: 8px; overflow: hidden; }
+#player iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+#player .row { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+#player .row button:not(.primary) { color: #fff; background: transparent; border-color: rgba(255, 255, 255, .55); }
+#player .row span { flex: 1; color: #fff; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sheet { width: min(460px, 92%); max-height: 84%; overflow: auto; padding: 20px; border-radius: 10px; background: #fff; }
 .sheet h1 { margin: 0 0 12px; font-size: 18px; }
 .sheet ul { margin: 0 0 12px; padding: 0; list-style: none; }
@@ -48,6 +58,11 @@ footer {
 #menu { position: absolute; padding: 6px; border: 1px solid #b9c1cc; border-radius: 8px; background: #fff; box-shadow: 0 4px 14px rgba(27, 36, 48, .18); }
 #menu > button { display: block; width: 100%; text-align: left; }
 #menuColors { display: flex; gap: 5px; padding: 4px 6px 8px; }
+/* 節點圖示：可以同時選多個，按一下加上、再按一下移除 */
+.icons { display: flex; align-items: center; gap: 3px; padding: 4px 6px 6px; }
+.icons button { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border-radius: 6px; }
+.icons button[aria-pressed="true"] { background: #e4e9ef; box-shadow: inset 0 0 0 1.5px #1b2430; }
+.icons canvas { width: 18px; height: 18px; }
 #linkInput { width: 100%; padding: 8px 10px; font: inherit; border: 1px solid #b9c1cc; border-radius: 5px; }
 #linkInput:focus { outline: 2px solid #2f6fde; outline-offset: 0; }
 #linkError { margin: 6px 0; min-height: 1.4em; color: #b3261e; }
@@ -59,13 +74,27 @@ footer {
   background: #fff; box-shadow: 0 4px 14px rgba(27, 36, 48, .18);
 }
 #nodebar { width: max-content; max-width: calc(100% - 12px); }
-#nodebar .row { display: flex; flex-wrap: wrap; }
-#color i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; border-radius: 50%; background: var(--c); vertical-align: -2px; }
-#colors { display: flex; align-items: center; gap: 5px; padding: 4px 6px 6px; }
+/* 節點工具列：仿 OneNote 的浮動工具列，所有功能放在同一層，不必再點開第二層。 */
+#nodebar .row { display: flex; flex-wrap: wrap; align-items: center; gap: 1px; }
+#nodebar .row + .row { margin-top: 2px; padding-top: 2px; border-top: 1px solid #e6e9ee; }
+#nodebar #colors { flex: 1; }
+#nodebar .sep { width: 1px; align-self: stretch; margin: 4px 3px; background: #d7dce3; }
+#nodebar button.icon { width: 30px; height: 30px; padding: 0; }
+#nodebar button:not(.swatch)[aria-pressed="true"] { background: #e4e9ef; box-shadow: inset 0 0 0 1.5px #1b2430; }
+#nodebar .icons { padding: 0; gap: 1px; }
+#nodebar .icons button { width: 30px; height: 30px; }
+#colors { display: flex; align-items: center; gap: 3px; padding: 0 4px; }
+#colors .swatch { width: 18px; height: 18px; }
+#custom { width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer; }
 .plus {
   position: absolute; width: 22px; height: 22px; padding: 0; border-radius: 50%;
   border: 1.5px solid #27364b; background: #fff; font-size: 16px; line-height: 1; font-weight: 600;
 }
+#nav { position: absolute; right: 10px; bottom: 10px; overflow: hidden; border: 1px solid #b9c1cc; border-radius: 8px; background: #fff; box-shadow: 0 4px 14px rgba(27, 36, 48, .18); }
+#mini { display: block; width: 208px; height: 136px; border-bottom: 1px solid #d7dce3; cursor: move; touch-action: none; }
+#nav .row { display: flex; align-items: center; padding: 2px; }
+#miniToggle { margin-right: auto; }
+#zoomText { min-width: 56px; padding-inline: 4px; text-align: center; font-variant-numeric: tabular-nums; }
 #finder { top: 10px; right: 10px; display: flex; align-items: center; gap: 4px; }
 #findInput { width: 180px; padding: 5px 8px; font: inherit; border: 1px solid #b9c1cc; border-radius: 5px; }
 #findCount { min-width: 52px; text-align: center; color: #55606e; }
@@ -76,17 +105,34 @@ footer {
 #tagList { display: flex; flex-wrap: wrap; gap: 5px; max-width: 460px; max-height: 120px; overflow: auto; margin-top: 6px; }
 #tagList button { padding: 2px 10px; border-radius: 12px; background: #e4e9ef; }
 #tagList button[aria-pressed="true"] { background: #27364b; color: #fff; }
-#noteInput { width: 100%; margin-bottom: 12px; padding: 8px 10px; font: inherit; line-height: 1.5; border: 1px solid #b9c1cc; border-radius: 5px; resize: vertical; }
+#noteInput { width: 100%; height: 100%; min-height: 0; padding: 8px 10px; font: inherit; line-height: 1.5; border: 1px solid #b9c1cc; border-radius: 5px; resize: none; tab-size: 6; }
+/* 備註視窗：蓋住整個編輯器視窗，預設是視窗的八成大、置中；右下角的控制點可以拖曳放大縮小。 */
+#noter { position: fixed; z-index: 50; }
+#noter .sheet { position: relative; display: flex; flex-direction: column; width: 80vw; height: 80vh; max-width: 98vw; max-height: 96vh; min-width: 320px; min-height: 220px; overflow: hidden; }
+/* 左邊寫、右邊即時預覽；視窗太窄時改成上下排。 */
+#noteBody { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+#noteBody.stack { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+#notePreview { position: relative; min-height: 0; overflow: auto; border: 1px solid #d7dce3; border-radius: 5px; background: #fafbfc; }
+#noteCanvas { display: block; }
+#noteEmpty { position: absolute; left: 12px; top: 8px; margin: 0; color: #929ba7; font-size: 13px; pointer-events: none; }
+#noteGrip { position: absolute; right: 3px; bottom: 3px; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 45%, #929ba7 45%, #929ba7 52%, transparent 52%, transparent 66%, #929ba7 66%, #929ba7 73%, transparent 73%); }
 #bar [aria-pressed="true"] { background: #dbe3ec; border-color: #b9c1cc; }
 #outline { display: flex; flex-direction: column; width: 320px; min-width: 200px; max-width: 60%; overflow: hidden; resize: horizontal; border-right: 1px solid #d7dce3; background: #fff; }
 #outline .head { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 14px; }
-#outline h2 { margin: 0; font-size: 15px; }
+#outline h2 { margin: 0 auto 0 0; font-size: 15px; }
 #outline p { margin: 0; padding: 6px 14px; border-top: 1px solid #d7dce3; font-size: 12px; color: #55606e; }
 #outList { flex: 1; overflow: auto; margin: 0; padding: 0 6px 8px; list-style: none; }
 #outList li { display: flex; align-items: flex-start; gap: 4px; padding: 2px 4px 2px calc(4px + var(--d) * 16px); border-radius: 5px; content-visibility: auto; contain-intrinsic-size: auto 28px; }
 #outList li.sel { background: #e4e9ef; }
+#outList li.drop-before { box-shadow: inset 0 2px 0 #2f6fde; }
+#outList li.drop-after { box-shadow: inset 0 -2px 0 #2f6fde; }
+#outList li.drop-in { background: #dce8fb; outline: 1px dashed #2f6fde; }
+#outList .mark { cursor: grab; touch-action: none; }
+#outList .mark.leaf { color: #929ba7; }
 #outList .mark { flex: none; width: 20px; height: 24px; padding: 0; color: var(--c); }
 #outList input { flex: none; width: 15px; height: 15px; margin: 4px 2px 0 0; }
+#outList .ico { flex: none; display: flex; gap: 2px; margin-top: 5px; }
 #outList textarea { flex: 1; min-width: 0; padding: 2px 4px; border: 0; background: transparent; font: inherit; line-height: 20px; color: inherit; resize: none; overflow: hidden; outline: none; field-sizing: content; }
 #themes { position: absolute; z-index: 2; left: 10px; top: 8px; display: grid; gap: 2px; padding: 6px; border: 1px solid #b9c1cc; border-radius: 8px; background: #fff; box-shadow: 0 4px 14px rgba(27, 36, 48, .18); }
 #themes button { display: flex; align-items: center; gap: 4px; }

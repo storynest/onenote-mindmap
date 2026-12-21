@@ -9,16 +9,20 @@
 <body>
 <header id="bar">
   <div class="group">
-    <button id="undo" title="Ctrl+Z">復原</button>
-    <button id="redo" title="Ctrl+Y">重做</button>
+    <button id="outlineOpen" class="icon" title="顯示大綱（Ctrl+L）" aria-label="大綱" aria-pressed="false"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 3.5v13" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.3 7h2M4.3 10h2M4.3 13h2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="group">
+    <button id="undo" class="icon" title="復原（Ctrl+Z）" aria-label="復原"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7.5 4.5 3.5 8.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 8.5h8a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button id="redo" class="icon" title="重做（Ctrl+Y）" aria-label="重做"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="transform:scaleX(-1)"><path d="M7.5 4.5 3.5 8.5l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 8.5h8a4.5 4.5 0 0 1 0 9H9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
   </div>
   <div class="group">
     <button id="layout" title="切換左右展開或只向右展開"></button>
-    <button id="tidy" title="把手動拖過的節點排回自動位置">重新排列</button>
+    <button id="tidy" title="保留左右兩側與上下順序，把節點排整齊，並推開重疊的分支">重新排列</button>
+    <button id="spread" title="只把重疊的節點推開，其他位置不動">排除重疊</button>
+    <button id="sortY" title="同一層的節點依畫面上下位置重排大綱，越上面的排越前面；圖上位置不變">依位置排序</button>
     <button id="fit" title="Ctrl+0">顯示全部</button>
   </div>
   <div class="group">
-    <button id="outlineOpen" title="Ctrl+L" aria-pressed="false">大綱</button>
     <button id="focus" title="Ctrl+Shift+F，淡化其他分支" aria-pressed="false">專注</button>
     <button id="theme">配色</button>
     <button id="notes" title="切換節點上是否直接顯示備註" hidden></button>
@@ -28,32 +32,46 @@
 </header>
 <div id="work">
 <aside id="outline" aria-label="大綱" hidden>
-  <div class="head"><h2>大綱</h2><button id="outClose">關閉</button></div>
+  <div class="head"><h2>大綱</h2><button id="outCopy" title="複製整份縮排大綱">複製文字</button><button id="outClose">關閉</button></div>
   <ul id="outList"></ul>
-  <p>Enter 新增　Tab 往內一層　Shift+Tab 往外一層　Ctrl+↑↓ 調整順序</p>
+  <p>Enter 新增　Tab 往內一層　Shift+Tab 往外一層　Ctrl+↑↓ 調整順序　點列首箭頭收合　按住列首拖曳可移動</p>
 </aside>
 <main id="stage">
   <div id="themes" role="group" aria-label="配色" hidden></div>
   <canvas id="cv" aria-label="心智圖畫布"></canvas>
   <textarea id="edit" rows="1" spellcheck="false" aria-label="節點文字"></textarea>
+  <div id="nav" role="group" aria-label="縮圖與縮放">
+    <canvas id="mini" role="img" aria-label="整張心智圖的縮圖，方框是目前看到的範圍" title="點一下或拖曳方框，移動畫面"></canvas>
+    <div class="row">
+      <button id="miniToggle"></button>
+      <button id="zoomOut" title="縮小（Ctrl+-）" aria-label="縮小">−</button>
+      <button id="zoomText" title="回到 100%"></button>
+      <button id="zoomIn" title="放大（Ctrl++）" aria-label="放大">+</button>
+    </div>
+  </div>
   <button id="plusL" class="plus" title="新增下一層（Tab）" aria-label="在左側新增下一層" hidden>+</button>
   <button id="plusR" class="plus" title="新增下一層（Tab）" aria-label="新增下一層" hidden>+</button>
   <div id="nodebar" role="toolbar" aria-label="節點工具" hidden>
-    <div id="colors" role="group" aria-label="分支顏色" hidden><input type="color" id="custom" title="自訂顏色" aria-label="自訂顏色"></div>
     <div id="tagger" hidden>
       <input type="text" id="tagInput" spellcheck="false" placeholder="輸入標籤，用頓號或逗號分開" aria-label="標籤">
       <div id="tagList" role="group" aria-label="用過的標籤"></div>
     </div>
     <div class="row">
-      <button id="color"><i></i>顏色</button>
-      <button id="task" title="Ctrl+Enter">待辦</button>
-      <button id="tag">標籤</button>
-      <button id="note" title="Ctrl+M">備註</button>
-      <button id="openLink">開啟連結</button>
-      <button id="link" title="Ctrl+K">連結</button>
-      <button id="image" title="也可以直接貼上或拖入圖片">圖片</button>
-      <button id="rel" title="連到另一個節點">關聯線</button>
-      <button id="remove" title="Delete">刪除</button>
+      <div id="colors" role="group" aria-label="分支顏色"><input type="color" id="custom" title="自訂顏色" aria-label="自訂顏色"></div>
+      <span class="sep"></span>
+      <button id="dup" class="icon" title="複製節點（Ctrl+D）" aria-label="複製節點"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="7" y="7" width="9.5" height="9.5" rx="1.8"/><path d="M13 4.5V4.3A1.8 1.8 0 0 0 11.2 2.5H4.3A1.8 1.8 0 0 0 2.5 4.3v6.9A1.8 1.8 0 0 0 4.3 13h.2"/></svg></button>
+      <button id="remove" class="icon" title="刪除（Delete）" aria-label="刪除"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 10 10M15 5 5 15" stroke="#D93025" stroke-width="2"/></svg></button>
+    </div>
+    <div class="row">
+      <div id="iconer" class="icons" role="group" aria-label="節點圖示，可以選多個"></div>
+      <span class="sep"></span>
+      <button id="task" class="icon" title="待辦（Ctrl+Enter）" aria-label="待辦" aria-pressed="false"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="13" height="13" rx="2.5" stroke="#2F6FDE"/><path d="m6.8 10.2 2.3 2.3 4.3-4.6" stroke="#2F6FDE" stroke-width="1.9"/></svg></button>
+      <button id="tag" class="icon" title="標籤" aria-label="標籤"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5v5l7 7 6-6-7-7h-5a1 1 0 0 0-1 1Z"/><circle cx="7" cy="7.5" r="1.2" fill="currentColor" stroke="none"/></svg></button>
+      <button id="note" class="icon" title="備註（Ctrl+M）" aria-label="備註"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 3.5h11v8l-5 5h-6Z"/><path d="M15.5 11.5h-5v5"/><path d="M7 7h6M7 9.5h4"/></svg></button>
+      <button id="link" class="icon" title="連結（Ctrl+K）" aria-label="連結"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 11.5a3.2 3.2 0 0 0 4.6.2l2.4-2.4a3.2 3.2 0 0 0-4.6-4.6l-1 1"/><path d="M11.5 8.5a3.2 3.2 0 0 0-4.6-.2l-2.4 2.4a3.2 3.2 0 0 0 4.6 4.6l1-1"/></svg></button>
+      <button id="openLink" class="icon" title="開啟連結" aria-label="開啟連結"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3.5h5.5V9"/><path d="m16.5 3.5-7 7"/><path d="M14.5 12v3.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1H8"/></svg></button>
+      <button id="image" class="icon" title="圖片（也可以直接貼上或拖入圖片）" aria-label="圖片"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="1.5"/><circle cx="7.3" cy="8" r="1.3"/><path d="m3.5 14.5 4-4 3 3 2-2 4 4"/></svg></button>
+      <button id="rel" class="icon" title="關聯線：連到另一個節點" aria-label="關聯線"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="4.5" cy="14.5" r="1.8"/><circle cx="15.5" cy="5.5" r="1.8"/><path d="M6 13c1-5 4-7.5 7.8-7.3" stroke-dasharray="2.2 2"/></svg></button>
     </div>
   </div>
   <div id="relbar" role="toolbar" aria-label="關聯線" hidden>
@@ -69,8 +87,10 @@
   </div>
   <div id="menu" hidden>
     <div id="menuColors"></div>
+    <div id="menuIcons" class="icons" role="group" aria-label="節點圖示，可以選多個"></div>
     <button id="menuEdit">改文字</button>
     <button id="menuAdd">新增下一層</button>
+    <button id="menuFold">收合分支</button>
     <button id="menuOpen">開啟連結</button>
     <button id="menuLink">連結…</button>
     <button id="menuImage">圖片…</button>
@@ -79,9 +99,16 @@
     <button id="menuTag">標籤…</button>
     <button id="menuNote">備註…</button>
     <button id="menuRel">關聯線</button>
+    <button id="menuDup" title="Ctrl+D">複製節點</button>
     <button id="menuRemove">刪除</button>
   </div>
   <input type="file" id="file" accept="image/png,image/jpeg,image/gif,image/webp,image/bmp" hidden>
+  <div id="player" class="cover" hidden>
+    <div class="screen" role="dialog" aria-label="播放影片">
+      <div class="frame"><iframe id="playerFrame" title="YouTube 影片" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>
+      <div class="row"><span id="playerTitle"></span><button id="playerBrowser">在瀏覽器開啟</button><button id="playerClose" class="primary">關閉（Esc）</button></div>
+    </div>
+  </div>
   <div id="linker" class="cover" hidden>
     <div class="sheet" role="dialog" aria-label="加入連結">
       <h1>加入連結</h1>
@@ -98,12 +125,16 @@
   <div id="noter" class="cover" hidden>
     <div class="sheet" role="dialog" aria-label="備註">
       <h1>備註</h1>
-      <textarea id="noteInput" rows="9" aria-label="備註內容"></textarea>
+      <div id="noteBody">
+        <textarea id="noteInput" rows="9" aria-label="備註內容" placeholder="可以用 Markdown：# 標題、**粗體**、*斜體*、- 清單、1. 編號、`程式碼`、> 引用；也可以直接貼上 Word、Excel 或 OneNote 的表格"></textarea>
+        <div id="notePreview" title="預覽：節點上顯示的樣子"><canvas id="noteCanvas"></canvas><p id="noteEmpty">這裡會顯示套好格式的樣子</p></div>
+      </div>
       <div class="actions">
         <button id="noteClear">刪除備註</button>
         <button id="noteCancel">取消</button>
         <button id="noteOk" class="primary" title="Ctrl+Enter">完成</button>
       </div>
+      <div id="noteGrip" title="拖曳調整備註視窗大小"></div>
     </div>
   </div>
   <div id="picker" class="cover" hidden>
@@ -116,7 +147,7 @@
 </main>
 </div>
 <footer>
-  <span>點兩下改字　拖曳節點可自由擺放　拖到另一個節點上會接到它下面　Tab 新增下一層　Enter 新增同層　Shift+Enter 在前面新增　Ctrl+點一下開啟連結</span>
+  <span>點兩下改字　拖曳節點可自由擺放　拖到另一個節點上會接到它下面　拖節點前端的小圓圈可改接到其他節點　拖圖片右下角可調整大小　Tab 新增下一層　Enter 新增同層　Shift+Enter 在前面新增　Ctrl+點一下開啟連結</span>
   <span id="status" role="status"></span>
 </footer>
 <script src="core.js"></script>

@@ -80,7 +80,7 @@ namespace OneNoteMindMap
 
     class OneNoteApp
     {
-        const int Schema2013 = 2, ScopePages = 4;
+        const int Schema2013 = 2, ScopeSections = 3, ScopePages = 4;
         readonly IOneNote app = (IOneNote)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("D7FAC39E-7FF1-49AA-98CF-A1DDD316337E"), true));
 
         public string CurrentPageId()
@@ -91,10 +91,12 @@ namespace OneNoteMindMap
         public string PageContent(string page, PageInfo info) { string s; app.GetPageContent(page, out s, (int)info, Schema2013); return s; }
         public string BinaryContent(string page, string id) { string s; app.GetBinaryPageContent(page, id, out s); return s; }
         public string AllPages() { string s; app.GetHierarchy("", ScopePages, out s, Schema2013); return s; }
+        public string Sections() { string s; app.GetHierarchy("", ScopeSections, out s, Schema2013); return s; }
+        public string PagesIn(string section) { string s; app.GetHierarchy(section, ScopePages, out s, Schema2013); return s; }
         public string Link(string id) { string s; app.GetHyperlinkToObject(id, "", out s); return s; }
         public string WebLink(string id) { string s; app.GetWebHyperlinkToObject(id, "", out s); return s; }
         public void Update(string xml) { app.UpdatePageContent(xml, DateTime.MinValue, Schema2013, false); }
-        public void Navigate(string url) { app.NavigateToUrl(url, false); }
+        public void Navigate(string url, bool newWindow) { app.NavigateToUrl(url, newWindow); }
     }
 
     class OneNotePage
@@ -202,23 +204,32 @@ namespace OneNoteMindMap
         }
 
         // 游標落在心智圖的連結節點上時，傳回該連結。位置無法確定時傳回 null，由編輯器開啟。
-        static string LinkAtCursor(XElement image, XElement page, Func<string, string> binary)
+        // 算出圖片在頁面上的左上角與大小（點）。圖片夾在文字區塊中間時，位置無法確定，傳回 false。
+        static bool Frame(XElement image, out double left, out double head, out double width, out double height)
         {
-            var caret = Caret(page);
+            left = head = width = height = 0;
             var top = image.AncestorsAndSelf().First(e => e.Parent.Name == Ns + "Page");
             var size = image.Element(Ns + "Size");
-            if (caret == null || size == null) return null;
-            double left = Number(top.Element(Ns + "Position"), "x"), head = Number(top.Element(Ns + "Position"), "y");
-            double width = Number(size, "width"), height = Number(size, "height");
+            if (size == null) return false;
+            left = Number(top.Element(Ns + "Position"), "x"); head = Number(top.Element(Ns + "Position"), "y");
+            width = Number(size, "width"); height = Number(size, "height");
             if (top != image)
             {
                 // 文字段落的高度無從得知，只有圖片是文字區塊的第一段或最後一段時，位置才算得準。
                 var rows = top.Descendants(Ns + "OE").ToList();
-                if (rows.Any(r => r.Ancestors(Ns + "OE").Any())) return null;
+                if (rows.Any(r => r.Ancestors(Ns + "OE").Any())) return false;
                 int at = rows.IndexOf(image.Parent);
                 if (at == rows.Count - 1) head += Number(top.Element(Ns + "Size"), "height") - height;
-                else if (at != 0) return null;
+                else if (at != 0) return false;
             }
+            return width > 0 && height > 0;
+        }
+
+        static string LinkAtCursor(XElement image, XElement page, Func<string, string> binary)
+        {
+            var caret = Caret(page);
+            double left, head, width, height;
+            if (caret == null || !Frame(image, out left, out head, out width, out height)) return null;
             var callback = image.Element(Ns + "CallbackID");
             if (callback == null || width <= 0 || height <= 0) return null;
             string json = ReadLinks(Convert.FromBase64String(binary((string)callback.Attribute("callbackID"))));
@@ -269,6 +280,26 @@ namespace OneNoteMindMap
             if (image == null || !((string)image.Attribute("alt") ?? "").StartsWith(AltPrefix)) return null;
             link = LinkAtCursor(image, page, id => Retry(() => app.BinaryContent(pageId, id)));
             return IdOf(image);
+        }
+
+        // 點兩下開啟時，記下圖片在頁面上的大小與點擊處在圖上的比例位置，讓編輯器用相同的大小和位置開啟。
+        // 傳回 null 表示找不到圖片；點擊處無法確定時，比例位置是 NaN。
+        public double[] ViewOf(string imageId)
+        {
+            var page = Load(PageInfo.Selection);
+            var image = imageId == null ? ImageAtCursor(page) : page.Descendants(Ns + "Image").FirstOrDefault(i => IdOf(i) == imageId);
+            var size = image == null ? null : image.Element(Ns + "Size");
+            if (size == null) return null;
+            double width = Number(size, "width"), height = Number(size, "height"), left, head, w, h, fx = double.NaN, fy = double.NaN;
+            if (width <= 0 || height <= 0) return null;
+            var caret = Caret(page);
+            if (caret != null && Frame(image, out left, out head, out w, out h))
+            {
+                fx = (CaretX(caret) - left) / w;
+                fy = (CaretY(caret) - head) / h;
+                if (fx < -0.05 || fx > 1.05 || fy < -0.05 || fy > 1.05) fx = fy = double.NaN;   // 游標不在這張圖上
+            }
+            return new[] { width, height, fx, fy };
         }
 
         public string PageId { get { return pageId; } }
@@ -338,12 +369,61 @@ namespace OneNoteMindMap
         }
 
         // 只開啟網頁、郵件與 OneNote 連結，其他類型一律略過。
+        // OneNote 頁面與章節在新的 OneNote 視窗開啟；網頁版連結能對應到本機筆記本時也一樣，不經過瀏覽器。
         public void OpenLink(string url)
         {
             Uri uri;
-            if (url.StartsWith("onenote:", StringComparison.OrdinalIgnoreCase)) Retry(() => { app.Navigate(url); return 0; });
-            else if (Uri.TryCreate(url, UriKind.Absolute, out uri) && (uri.Scheme == "https" || uri.Scheme == "http" || uri.Scheme == "mailto"))
-                System.Diagnostics.Process.Start(uri.AbsoluteUri);
+            if (!url.StartsWith("onenote:", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!Uri.TryCreate(url, UriKind.Absolute, out uri) || !(uri.Scheme == "https" || uri.Scheme == "http" || uri.Scheme == "mailto")) return;
+                string local = null;
+                try { local = LocalLinkFor(url); } catch (COMException) { }
+                if (local == null) { System.Diagnostics.Process.Start(uri.AbsoluteUri); return; }
+                url = local;
+            }
+            Retry(() => { app.Navigate(url, true); return 0; });
+        }
+
+        // 把 OneNote 網頁版連結（網址參數 wd=target(章節.one|代號/頁面|代號/)）換成桌面版的 onenote: 連結。
+        // 連結裡的代號和 OneNote 內部的物件代號不同，所以請 OneNote 產生各章節與頁面的連結來比對。
+        // 找不到對應的章節時傳回 null，改用瀏覽器開啟。
+        public string LocalLinkFor(string web)
+        {
+            Uri uri;
+            if (!Uri.TryCreate(web, UriKind.Absolute, out uri)) return null;
+            string wd = uri.Query.TrimStart('?').Split('&').Where(p => p.StartsWith("wd=", StringComparison.OrdinalIgnoreCase))
+                .Select(p => Uri.UnescapeDataString(p.Substring(3).Replace('+', ' '))).FirstOrDefault();
+            var target = wd == null ? null : Regex.Match(wd, @"^target\((.*)\)$", RegexOptions.Singleline);
+            if (target == null || !target.Success) return null;
+            string section = null, sectionGuid = null, pageGuid = null;
+            foreach (var part in target.Groups[1].Value.Split('/'))
+            {
+                int bar = part.LastIndexOf('|');
+                if (bar < 0) continue;
+                string name = part.Substring(0, bar), guid = part.Substring(bar + 1).Trim('{', '}');
+                if (name.EndsWith(".one", StringComparison.OrdinalIgnoreCase)) { section = name.Substring(0, name.Length - 4); sectionGuid = guid; pageGuid = null; }
+                else if (sectionGuid != null) pageGuid = guid;
+            }
+            if (sectionGuid == null) return null;
+            string sectionKey = "section-id={" + sectionGuid + "}", pageKey = pageGuid == null ? null : "page-id={" + pageGuid + "}";
+            // 先比對同名的章節，大多一次就找到；名稱改過時才逐一比對其他章節。
+            var all = XDocument.Parse(Retry(() => app.Sections())).Descendants(Ns + "Section")
+                .Where(s => (string)s.Attribute("isInRecycleBin") != "true").ToList();
+            var ordered = all.Where(s => string.Equals((string)s.Attribute("name"), section, StringComparison.OrdinalIgnoreCase))
+                .Concat(all.Where(s => !string.Equals((string)s.Attribute("name"), section, StringComparison.OrdinalIgnoreCase)));
+            foreach (var s in ordered)
+            {
+                string id = (string)s.Attribute("ID"), link = Retry(() => app.Link(id));
+                if (link == null || link.IndexOf(sectionKey, StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (pageKey == null) return link;
+                foreach (var p in XDocument.Parse(Retry(() => app.PagesIn(id))).Descendants(Ns + "Page"))
+                {
+                    string pid = (string)p.Attribute("ID"), pl = Retry(() => app.Link(pid));
+                    if (pl != null && pl.IndexOf(pageKey, StringComparison.OrdinalIgnoreCase) >= 0) return pl;
+                }
+                return link;   // 頁面已刪除或搬走時，至少開到原本的章節
+            }
+            return null;
         }
 
         // ---- 條列 ----

@@ -8,8 +8,13 @@
   onenote <工具名稱> [參數=值 ...]                     直接呼叫 OneNote MCP 的工具
 
 --push、fetch、onenote 會自行啟動 OneNote MCP 程式，位置用 --mcp 或環境變數 ONENOTE_MCP_EXE 指定。
+
+修改既有心智圖用 --replace（可加 --push），會自動保護使用者的修改：
+  - 沒給 --keep 時，自動沿用 --replace 頁面裡那張圖的顏色、位置、收合狀態與圖片。
+  - --push 寫入前重新讀取頁面。那張圖在 fetch 之後被改過、刪除，或心智圖編輯器正開著，就不寫入，
+    結束代碼 3，並把最新的頁面存成「輸出檔名.latest.xml」。請在最新版本上重做修改，不要強制寫入。
 """
-import argparse, base64, html, json, os, re, shutil, struct, subprocess, sys, tempfile
+import argparse, base64, difflib, html, json, os, re, shutil, struct, subprocess, sys, tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -33,6 +38,10 @@ def map_data(png):
     return None
 
 
+# 節點圖示：與 core.js 的 ICONS 相同順序。
+ICON_NAMES = [("todo", "待辦事項"), ("star", "重要"), ("important", "必要"), ("question", "問題")]
+
+
 def outline(data):
     """把完整資料轉成大綱，格式與外掛寫入替代文字的內容相同。"""
     order, count, lines = [], {}, []
@@ -45,6 +54,9 @@ def outline(data):
         text = n.get("text", "")
         line = "\t" * depth + {"done": "[x] ", "todo": "[ ] "}.get(n.get("task"), "")
         line += text.replace("\n", " ⏎ ") if text.strip() else flat(n)
+        icons = [name for key, name in ICON_NAMES if key in (n.get("icons") or [])]
+        if icons:
+            line += " 〔圖示：" + "、".join(icons) + "〕"
         if n.get("tags"):
             line += " 〔標籤：" + "、".join(n["tags"]) + "〕"
         if n.get("link"):
@@ -55,7 +67,13 @@ def outline(data):
         for c in n.get("children", []):
             visit(c, depth + 1, full)
 
-    visit(data["root"], 0, [])
+    if data.get("multi"):
+        # 多個中心主題：最上層是看不見的容器，關聯線的編號仍從它算起。
+        order.append(("", ""))
+        for c in data["root"].get("children", []):
+            visit(c, 0, [])
+    else:
+        visit(data["root"], 0, [])
     name = lambda i: order[i][1] if count[order[i][0]] > 1 else order[i][0]
     for r in data.get("rels", []):
         lines.append("〔關聯〕'%s' → '%s'" % (name(r["from"]), name(r["to"])) + ("：'%s'" % " ".join(r["text"].split()) if r.get("text") else ""))
@@ -106,6 +124,42 @@ def pick(maps, object_id, what):
     if len(maps) != 1:
         sys.exit("%s：找到 %d 張心智圖，請用 --object-id 指定其中一張" % (what, len(maps)))
     return maps[0]
+
+
+CHANGED = 3   # 頁面上的心智圖在讀取之後被改過，沒有寫入
+
+
+def same_map(a, b):
+    """比較兩張心智圖的完整資料；只有替代文字時比較大綱。"""
+    if a[1] is not None and b[1] is not None:
+        return json.dumps(a[1], sort_keys=True, ensure_ascii=False) == json.dumps(b[1], sort_keys=True, ensure_ascii=False)
+    return a[2].strip() == b[2].strip()
+
+
+def editor_open():
+    """心智圖編輯器開著時，使用者稍後存檔會蓋掉這次的修改。"""
+    if os.name != "nt":
+        return False
+    r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq MindMapEditor.exe", "/NH"], capture_output=True, text=True)
+    return "MindMapEditor.exe" in r.stdout
+
+
+def guard(note, page_id, base, latest):
+    """寫入前重新讀取頁面，確認要更新的心智圖和 fetch 時相同，沒有被使用者改過。"""
+    if editor_open():
+        sys.stderr.write("沒有寫入：心智圖編輯器開著。請使用者先在編輯器存檔並關閉，再重新 fetch 後修改。\n")
+        sys.exit(CHANGED)
+    latest.write_text(note.call("onenote_get_page", pageId=page_id, detail="all"), "utf-8")
+    now = [m for m in find_maps(latest) if m[0] == base[0]]
+    if not now:
+        sys.stderr.write("沒有寫入：頁面上找不到原本那張心智圖（%s），可能已被刪除或移動。最新頁面：%s\n" % (base[0], latest))
+        sys.exit(CHANGED)
+    if not same_map(now[0], base):
+        diff = list(difflib.unified_diff(base[2].splitlines(), now[0][2].splitlines(), "讀取時", "現在", lineterm="", n=0))
+        sys.stderr.write("沒有寫入：這張心智圖在讀取之後被修改過。請用最新頁面 %s 重新讀取大綱，把修改加在新版本上再寫入。\n" % latest)
+        sys.stderr.write("\n".join(diff[:40]) if diff else "大綱相同，差在顏色、位置、收合狀態或圖片等外觀。")
+        sys.stderr.write("\n")
+        sys.exit(CHANGED)
 
 
 def replace_xml(page, object_id, out):
@@ -213,6 +267,15 @@ def render(job):
     """用瀏覽器在背景執行外掛的繪圖程式，結果與外掛存檔的格式相同。"""
     core = (Path(__file__).parent.parent / "assets" / "core.js").read_text("utf-8")
     page = """<!DOCTYPE html><meta charset="utf-8"><body><script>%s</script><script>
+// 背景瀏覽器用虛擬時間（--virtual-time-budget）等繪圖完成。toBlob 在另一個執行緒壓縮 PNG，
+// 等待期間虛擬時間會直接快轉到上限，畫面在結果寫出前就被讀走，圖越大越容易發生（實測 15 次成功 6 次）。
+// 這裡改用同步的 toDataURL，產生的像素與 toBlob 相同，只在這個背景頁面生效，外掛本身不受影響。
+HTMLCanvasElement.prototype.toBlob = function (done, type) {
+  const url = this.toDataURL(type);
+  if (url === 'data:,') { done(null); return; }  // 畫布超過上限時與 toBlob 一樣回傳空值
+  const bytes = MindCore.b64ToBytes(url);
+  done({ arrayBuffer: () => Promise.resolve(bytes.buffer) });
+};
 // 把原圖的外觀與圖片套到新大綱。先比對同一層的文字，再處理改名與搬移的節點。
 function keepLook(map, old) {
   map.layout = old.layout;
@@ -221,9 +284,11 @@ function keepLook(map, old) {
   const used = new Set(), left = [];
   const copy = (n, o, moved) => {
     used.add(o);
-    if (o.img) { n.img = o.img; if (n.text === '[圖片]') n.text = ''; }
+    if (o.img) { n.img = o.img; if (o.moreImgs) n.moreImgs = o.moreImgs; if (n.text === '[圖片]') n.text = ''; }
     if (n.text === '[空白]' && !o.text) n.text = '';
     if (o.collapsed) n.collapsed = true;
+    if (o.noteRows && n.note) n.noteRows = o.noteRows;
+    if (o.noteWidth && n.note) n.noteWidth = o.noteWidth;
     if (o.web && o.link === n.link) n.web = o.web;
     if (!moved) ['color', 'side', 'pos'].forEach(k => { if (o[k]) n[k] = o[k]; });
   };
@@ -268,12 +333,15 @@ function keepLook(map, old) {
         f.write_text(page, "utf-8")
         args = [browser(), "--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + os.path.join(tmp, "profile"),
                 "--virtual-time-budget=20000", "--dump-dom", f.as_uri()]
-        dom = subprocess.run(args, capture_output=True, timeout=120).stdout.decode("utf-8", "replace")
+        run = subprocess.run(args, capture_output=True, timeout=120)
+        dom = run.stdout.decode("utf-8", "replace")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     m = re.search(r'<pre id="result">([^<]+)</pre>', dom)
     if not m:
-        sys.exit("瀏覽器沒有產生結果")
+        # 沒有任何輸出代表瀏覽器沒啟動成功，例如在不允許開瀏覽器的沙箱或 Git Bash 工具環境裡執行，改用 PowerShell 或 cmd 再試。
+        sys.exit("瀏覽器沒有產生結果（結束代碼 %s，輸出 %d 字元）%s" % (run.returncode, len(dom),
+                 "：瀏覽器沒有啟動成功，請改在 PowerShell 或 cmd 執行" if not dom else ""))
     out = json.loads(base64.b64decode(m.group(1)))
     if "error" in out:
         sys.exit("產生失敗：" + out["error"])
@@ -361,13 +429,19 @@ def main():
         # read 的輸出可以直接拿來改，開頭的【代號】行在這裡略過。
         text = re.sub(r"\A\s*【[^】\n]*】\r?\n", "", text.removeprefix(PREFIX))
         tops = [l for l in text.splitlines() if l.strip() and not l[0].isspace() and not l.startswith("〔關聯〕")]
-        if len(tops) != 1:
-            sys.exit("大綱只能有一個最上層節點，目前有 %d 個：%s" % (len(tops), "、".join(tops[:5])))
+        if not tops:
+            sys.exit("大綱沒有內容")
+        # 最上層有幾行就有幾個中心主題，畫在同一張圖裡。
         job["outline"] = text
+    base = pick(find_maps(a.replace), a.object_id, "要更新的頁面") if a.replace else None
     if a.keep:
         job["keep"] = pick(find_maps(a.keep), a.object_id, "原圖")[1]
         if not job["keep"]:
             sys.exit("原圖只剩文字大綱，沒有外觀資料可以沿用")
+    elif base and base[1] and "data" not in job:
+        # 更新既有的圖時，預設沿用使用者設定的顏色、位置、收合狀態與圖片。
+        job["keep"] = base[1]
+        print("沿用原圖外觀：", a.replace)
     out = render(job)
     png = base64.b64decode(out["png"])
     target = Path(a.output)
@@ -391,6 +465,8 @@ def main():
         try:
             xml = x.read_text("utf-8")
             page_id = ET.fromstring(xml).get("ID")
+            if a.replace:
+                guard(note, page_id, base, target.with_suffix(".latest.xml"))
             note.call("onenote_update_page", pageXml=xml)
             # 寫入後重新讀取頁面，確認 OneNote 裡的大綱就是剛產生的這一份。
             back = parse_page(note.call("onenote_get_page", pageId=page_id, detail="basic"))
