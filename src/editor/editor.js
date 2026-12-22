@@ -12,7 +12,7 @@
   let pic = null;   // 選取的單張圖片 { id: 節點, i: 第幾張 }
   let editing = null;        // 編輯中的節點與原文字
   let undo = [], redo = [];
-  let savedText = null;      // 上次存檔的內容，用來判斷有沒有修改
+  let saved = null;          // 上次存檔時的摘要，用來判斷有沒有修改
   let targetId = null;       // 要更新的圖片代號，新建時是 null
   let saving = false;
   let opened = false;        // 收到頁面資料前不能存檔
@@ -276,7 +276,7 @@
     outlineSoon();
     document.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.c === color)));
     // 只有電腦版視窗需要知道有沒有修改，用來在關閉前提醒。
-    if (host.kind === 'desktop') host.send({ type: 'dirty', value: C.serialize(map) !== savedText });
+    if (host.kind === 'desktop') host.send({ type: 'dirty', value: !C.sameSignature(C.signature(map), saved) });
   }
 
   function status(text, isError) {
@@ -299,9 +299,9 @@
   }
   function change(fn) {
     commit();
-    const before = snapshot(), text = C.serialize(map);
+    const before = snapshot(), sig = C.signature(map);
     fn();
-    if (C.serialize(map) !== text) {
+    if (!C.sameSignature(C.signature(map), sig)) {
       undo.push(before);
       if (undo.length > 200) undo.shift();
       redo = [];
@@ -1930,7 +1930,7 @@
   function done() {
     saving = false;
     $('save').disabled = false;
-    savedText = C.serialize(map);
+    saved = C.signature(map);
     syncBar();
   }
   function failed(message) {
@@ -1956,6 +1956,7 @@
   }
   function open(m, id, isNew, start) {
     map = m;
+    C.forgetPictures(map);
     targetId = id;
     // 告訴電腦版正在編輯哪一張圖，同一張圖已在別的視窗開著時，由它把那個視窗叫到前面。
     if (id && host.kind === 'desktop') host.send({ type: 'opened', id });
@@ -1967,9 +1968,9 @@
     undo = []; redo = [];
     $('picker').hidden = true;
     // 空白心智圖不算修改，由條列轉來的內容則提醒存檔。
-    savedText = isNew ? null : C.serialize(map);
+    saved = isNew ? null : C.signature(map);
     refresh();
-    if (!isNew) savedText = C.serialize(map);
+    if (!isNew) saved = C.signature(map);
     syncBar();
     if (start && Number(start.width) > 0) startView(start); else fit();
     edit.focus();

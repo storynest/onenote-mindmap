@@ -146,14 +146,16 @@
   }
 
   // 存檔時去掉執行期間才用的欄位。
-  function serialize(map) {
+  // 給 srcs 陣列時，圖片內容改記成陣列中的編號，用來快速比對有沒有修改（見 signature）。
+  function serialize(map, srcs) {
+    const pic = im => srcs ? Object.assign({}, im, { src: srcs.push(im.src) - 1 }) : im;
     const strip = n => {
       const out = { text: n.text };
       if (n.color) out.color = n.color;
       if (n.link) out.link = n.link;
       if (n.web) out.web = n.web;
-      if (n.img) out.img = n.img;
-      if (n.img && n.moreImgs && n.moreImgs.length) out.moreImgs = n.moreImgs;
+      if (n.img) out.img = pic(n.img);
+      if (n.img && n.moreImgs && n.moreImgs.length) out.moreImgs = n.moreImgs.map(pic);
       if (n.note) out.note = n.note;
       if (n.note && n.noteRows) out.noteRows = n.noteRows;
       if (n.note && n.noteWidth) out.noteWidth = n.noteWidth;
@@ -175,6 +177,16 @@
     const rels = liveRels(map).map(r => Object.assign({ from: order.get(r.from), to: order.get(r.to) }, r.text ? { text: r.text } : {}));
     if (rels.length) out.rels = rels;
     return JSON.stringify(out);
+  }
+
+  // 判斷有沒有修改用的摘要。圖片多時，把圖片內容整段轉成文字很慢（600 張約 86 ms），
+  // 所以圖片另外比對：同一份字串直接相等，內容相同的不同字串也會逐字比對出相等，結果與比對完整文字相同。
+  function signature(map) {
+    const srcs = [];
+    return { text: serialize(map, srcs), srcs };
+  }
+  function sameSignature(a, b) {
+    return !!a && !!b && a.text === b.text && a.srcs.length === b.srcs.length && a.srcs.every((s, i) => s === b.srcs[i]);
   }
 
   // 復原紀錄用的副本。圖片內容共用同一份字串，不會重複占用記憶體。
@@ -952,6 +964,12 @@
     }
     return p;
   }
+  // 換成另一張心智圖時，丟掉用不到的圖片，避免同一個視窗裡開過的圖片一直留在記憶體。
+  function forgetPictures(map) {
+    const keep = new Set();
+    walk(map.root, n => imagesOf(n).forEach(im => keep.add(im.src)));
+    [...pictures.keys()].forEach(src => { if (!keep.has(src)) pictures.delete(src); });
+  }
 
   function inkOn(hex) {
     const v = [1, 3, 5].map(i => {
@@ -1201,6 +1219,7 @@
     ctx.setTransform(scale, 0, 0, scale, (pad - lay.bounds.x0) * scale, (pad - lay.bounds.y0) * scale);
     draw(ctx, lay);
     const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    cv.width = cv.height = 0;   // 大型心智圖的畫布可達數百 MB，用完立即釋放
     if (!blob) throw new Error('心智圖太大，無法產生圖片');
     let png = embed(new Uint8Array(await blob.arrayBuffer()), serialize(map));
     // 位置以圖片寬高的比例記錄，圖片在 OneNote 縮放後仍然適用。
@@ -1213,8 +1232,8 @@
   }
 
   global.MindCore = {
-    THEMES, themeOf, applyTheme, ALT_PREFIX, node, newMap, normalize, serialize, walk, centers, isCenter, outlineOf, parseOutline, toOutline, mapFromTops,
-    toAlt, fromAlt, layout, draw, togglePos, handlePos, linkPos, notePos, noteTop, taskPos, anchorY, cleanTags, fontOf, inkOn, safeLink, safeImage, clone,
+    THEMES, themeOf, applyTheme, ALT_PREFIX, node, newMap, normalize, serialize, signature, sameSignature, walk, centers, isCenter, outlineOf, parseOutline, toOutline, mapFromTops,
+    toAlt, fromAlt, layout, draw, togglePos, handlePos, linkPos, notePos, noteTop, taskPos, anchorY, cleanTags, fontOf, inkOn, safeLink, safeImage, clone, forgetPictures,
     MAX_IMAGES, IMAGE_SHOW, imagesOf, setImages, imageRects, imageGrip, noteGrip, noteRowsAt, noteLayout, drawNoteText, NOTE_LINES,
     ICONS, cleanIcons, iconNames, iconPos, drawIcon, youtubeId,
     set onPicture(fn) { onPicture = fn; }, embed, extract, b64ToBytes, bytesToB64, readImage, exportImage
